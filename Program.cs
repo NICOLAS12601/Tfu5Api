@@ -1,41 +1,52 @@
+using System.Text.Json.Serialization;
+using Tfu5Api;
+using Tfu5Api.Factories;
+using Tfu5Api.Middleware;
+using Tfu5Api.Repositories;
+using Tfu5Api.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
-builder.Services.AddOpenApi();
+const string CorsFrontend = "CorsFrontend";
+
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options =>
+        // Los enums viajan como string (ej: "PendienteDePago"), que es lo que espera el frontend.
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
+
+builder.Services.AddCors(options =>
+    options.AddPolicy(CorsFrontend, policy =>
+        policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod()));
+
+// Repositorios en memoria: Singleton para que los datos persistan mientras corre la app.
+builder.Services.AddSingleton<IProductoRepository, ProductoRepositoryInMemory>();
+builder.Services.AddSingleton<IPedidoRepository, PedidoRepositoryInMemory>();
+builder.Services.AddSingleton<IPagoRepository, PagoRepositoryInMemory>();
+builder.Services.AddSingleton<INotificacionRepository, NotificacionRepositoryInMemory>();
+
+builder.Services.AddScoped<PedidoFactory>();
+builder.Services.AddScoped<IProductoService, ProductoService>();
+builder.Services.AddScoped<INotificacionService, NotificacionService>();
+builder.Services.AddScoped<IPedidoService, PedidoService>();
+builder.Services.AddScoped<IPagoService, PagoService>();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
 if (app.Environment.IsDevelopment())
 {
-    app.MapOpenApi();
+    app.UseSwagger();
+    app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+app.UseCors(CorsFrontend);
+app.MapControllers();
 
-var summaries = new[]
-{
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
-
-app.MapGet("/weatherforecast", () =>
-{
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+SeedData.Inicializar(app.Services);
 
 app.Run();
-
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
