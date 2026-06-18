@@ -35,26 +35,28 @@ public class Pedido{
     {
         if(Estado != EstadoPedido.PendienteDePago)
          throw new InvalidOperationException(
-            $"No se puede confirmar un pedido en estad {Estado}");
+            $"No se puede confirmar un pedido en estado {Estado}");
 
-        Estado = EstadoPedido.Confirmado;           
+        Estado = EstadoPedido.Confirmado;
     }
 
     public void MarcarEnPreparacion()
     {
         if(Estado != EstadoPedido.Confirmado)
          throw new InvalidOperationException(
-            $"No se puede enviar a preparar un pedido en estad {Estado}");
+            $"No se puede enviar a preparar un pedido en estado {Estado}");
 
         Estado = EstadoPedido.EnPreparacion;
     }
 
+    // Acepta desde Confirmado (flujo directo de la consigna) o desde EnPreparacion
+    // (flujo enriquecido del frontend). El paso de preparación es opcional.
     public void MarcarListo()
     {
-        if(Estado != EstadoPedido.EnPreparacion)
+        if(Estado != EstadoPedido.Confirmado && Estado != EstadoPedido.EnPreparacion)
          throw new InvalidOperationException(
-            $"No se puede marcar como listo un pedido en estad {Estado}");
-        
+            $"No se puede marcar como listo un pedido en estado {Estado}");
+
         Estado = EstadoPedido.Listo;
     }
 
@@ -62,8 +64,8 @@ public class Pedido{
     {
         if(Estado != EstadoPedido.Listo)
          throw new InvalidOperationException(
-            $"No se puede marcar como entregado en pedido en estado ${Estado} ");
-    
+            $"No se puede marcar como entregado un pedido en estado {Estado}");
+
         Estado = EstadoPedido.Entregado;
     }
 

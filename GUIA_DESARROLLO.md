@@ -15,7 +15,7 @@ dotnet build
 dotnet run
 ```
 
-La API expone OpenAPI/Swagger (paquete `Microsoft.AspNetCore.OpenApi`).
+La API expone OpenAPI/Swagger mediante el paquete `Swashbuckle.AspNetCore` (ver `Tfu5Api.csproj`).
 
 ## Modelo de dominio (v1)
 
@@ -33,15 +33,26 @@ Simplificación del modelo de UT3 a 5 entidades:
 - `EstadoNotificacion`: Pendiente, Enviada, Fallida
 - `MedioPago`: Efectivo, TarjetaFisica, MercadoPago
 
-## Patrones de diseño elegidos (5)
+## Patrones de diseño realmente implementados
 
-1. **Repository** (DIP) - abstrae la persistencia de `Pedido`/`Producto`.
-2. **Strategy** - `IPagoStrategy` con una implementación por `MedioPago`.
-3. **State** - transiciones de `EstadoPedido` (y de forma análoga `EstadoPago`/`EstadoNotificacion`) como **enum + métodos guard-clause** en la propia entidad. Se descartó deliberadamente la versión "de libro" con jerarquía de clases de estado: agrega complejidad que no se justifica para este alcance.
-4. **Factory Method** - crea la `IPagoStrategy` correcta a partir de un `MedioPago`.
-5. **Observer** - cuando `Pedido` pasa a `Listo`, se notifica para generar una `Notificacion`.
+> Esta sección describe lo que **está en el código**, no lo que se planificó. Ver `docs/DEFENSA_TECNICA.md` para la justificación detallada de cada uno.
 
-DDD: `Pedido` es Aggregate Root/Entity, `ItemPedido` es parte de ese agregado, y habrá una capa de Services (`PedidoService`, `PagoService`, `NotificacionService`) que orquesta todo esto.
+1. **Repository** (DIP) - abstrae la persistencia. `Repositories/I*Repository.cs` + `*RepositoryInMemory.cs`.
+2. **Service Layer** - orquesta la lógica de negocio; los controllers quedan finos. `Services/`.
+3. **DTO** - separa las entidades del dominio de lo que viaja por HTTP. `Dtos/`.
+4. **State simplificado** - transiciones de `EstadoPedido`/`EstadoPago`/`EstadoNotificacion` como **enum + métodos guard-clause** en la propia entidad (`Models/Pedido.cs`, `Pago.cs`, `Notificacion.cs`). Se descartó deliberadamente la versión "de libro" con jerarquía de clases de estado: agrega complejidad que no se justifica para este alcance.
+5. **Factory simple** - `Factories/PedidoFactory.cs` centraliza la creación de un `Pedido`: resuelve cada producto, valida disponibilidad y stock, y fija el precio real.
+6. **Middleware de excepciones** - `Middleware/ExceptionHandlingMiddleware.cs` traduce excepciones del dominio a códigos HTTP (400/404/409/500).
+
+### Patrones que se evaluaron en la planificación y NO se implementaron (honestidad técnica)
+
+Para no caer en sobreingeniería (filosofía del proyecto) se **descartaron** estos patrones que figuraban en el plan inicial. No están en el código y no deben defenderse como existentes:
+
+- **Strategy de pago (`IPagoStrategy`)**: no se implementó. El medio de pago es un `enum` (`MedioPago`) y el flujo de aprobación es único; una jerarquía de estrategias no aportaba valor real al alcance.
+- **Factory Method de estrategias de pago**: no aplica, al no existir Strategy.
+- **Observer (Pedido → Listo → Notificacion)**: no se implementó como patrón Observer (no hay sujeto/observadores ni eventos). La notificación se genera con una **llamada directa** desde `PedidoService.MarcarListo` al `INotificacionService`. Es más simple y suficiente; se defiende como tal.
+
+DDD (parcial): `Pedido` actúa como Aggregate Root y `ItemPedido` es parte de ese agregado (colección encapsulada). La capa de Services (`PedidoService`, `PagoService`, `NotificacionService`, `ProductoService`) orquesta todo.
 
 ## Convenciones de código (seguir en todas las entidades)
 
@@ -69,19 +80,21 @@ Estas reglas salieron de revisar `Producto`, `ItemPedido` y `Pedido` - mantenerl
 
 ## Estado actual
 
-Hecho:
-- Enums (`EstadoPedido`, `EstadoPago`, `EstadoNotificacion`, `MedioPago`)
-- `Producto`, `ItemPedido`, `Pedido` (con sus métodos de transición de estado)
+Terminado:
+- Enums (`EstadoPedido`, `EstadoPago`, `EstadoNotificacion`, `MedioPago`).
+- Entidades completas: `Producto`, `ItemPedido`, `Pedido`, `Pago`, `Notificacion` (con sus transiciones de estado).
+- Repositorios en memoria + interfaces (`Repositories/`).
+- Servicios + interfaces (`Services/`): `Producto`, `Pedido`, `Pago`, `Notificacion`.
+- DTOs (`Dtos/`) y `PedidoFactory` (`Factories/`).
+- Controllers REST (`Controllers/`) para los 4 recursos.
+- Middleware de errores (`Middleware/`), DI/CORS/Swagger en `Program.cs`, datos iniciales (`SeedData.cs`).
+- Documentación: `README.md`, `docs/CASOS_DE_USO.md`, `docs/COHERENCIA.md`, `docs/DEFENSA_TECNICA.md`, `docs/CHECKLIST_ENTREGA.md`, `Tfu5Api.http`.
+- Descuento de stock al crear pedido y reposición al cancelar (`PedidoFactory` + `PedidoService`).
 
-En progreso / pendiente:
-- `Pago` y `Notificacion` (con sus transiciones de estado)
-- Strategy de pago (`IPagoStrategy` + implementaciones por `MedioPago`)
-- Factory Method para `IPagoStrategy`
-- Observer (Pedido -> Listo -> Notificacion)
-- Services (`PedidoService`, `PagoService`, `NotificacionService`)
-- Repository (interfaces + implementación)
-- Endpoints REST
-- Documentación final (README con instrucciones de setup, `.http` para probar endpoints, justificación de patrones)
+Limitaciones conocidas (ver README):
+- Persistencia en memoria (los datos se pierden al reiniciar).
+- La UI cubre catálogo + pedidos + pago; el ABM de productos y las notificaciones se prueban por Swagger/`.http`.
+- Sin tests automáticos.
 
 ## Forma de trabajo
 

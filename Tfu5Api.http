@@ -1,6 +1,145 @@
-@Tfu5Api_HostAddress = http://localhost:5083
+@host = http://localhost:5083
 
-GET {{Tfu5Api_HostAddress}}/weatherforecast/
+# --------------------------------------------------------------------------
+# PRODUCTOS
+# --------------------------------------------------------------------------
+
+### Listar productos
+GET {{host}}/api/productos
 Accept: application/json
+
+### Obtener un producto
+GET {{host}}/api/productos/1
+Accept: application/json
+
+### Crear producto
+POST {{host}}/api/productos
+Content-Type: application/json
+
+{
+  "nombre": "Milanesa al pan",
+  "descripcion": "Con lechuga y tomate",
+  "precio": 900,
+  "stock": 15
+}
+
+### Actualizar producto (precio, stock y activo)
+PUT {{host}}/api/productos/1
+Content-Type: application/json
+
+{
+  "precio": 950,
+  "stock": 18,
+  "activo": true
+}
+
+### Eliminar producto
+DELETE {{host}}/api/productos/5
+
+# --------------------------------------------------------------------------
+# PEDIDOS
+# El seed crea el pedido 1 (estado PendienteDePago). Cada POST nuevo crea
+# el siguiente id (2, 3, ...).
+# --------------------------------------------------------------------------
+
+### Listar pedidos
+GET {{host}}/api/pedidos
+Accept: application/json
+
+### Consultar el pedido 1
+GET {{host}}/api/pedidos/1
+Accept: application/json
+
+### Crear pedido (será el id 2)
+POST {{host}}/api/pedidos
+Content-Type: application/json
+
+{
+  "nombreCliente": "Juan Pérez",
+  "items": [
+    { "productoId": 1, "cantidad": 2 },
+    { "productoId": 4, "cantidad": 1 }
+  ]
+}
+
+# --- Flujo A: el pago confirma el pedido 1 -------------------------------
+
+### 1) Registrar pago del pedido 1 -> pago Aprobado y pedido Confirmado
+POST {{host}}/api/pagos
+Content-Type: application/json
+
+{
+  "pedidoId": 1,
+  "medioPago": "Efectivo"
+}
+
+### 2) Marcar listo el pedido 1 (ruta canónica) -> genera notificación
+POST {{host}}/api/pedidos/1/marcar-listo
+
+### 3) Entregar el pedido 1
+POST {{host}}/api/pedidos/1/entregar
+
+# --- Flujo B: confirmar sin pago + preparación (opcional) ----------------
+
+### Confirmar el pedido 2 (sin pasar por pago)
+POST {{host}}/api/pedidos/2/confirmar
+
+### Enviar a preparar el pedido 2 (paso opcional)
+POST {{host}}/api/pedidos/2/preparar
+
+### Marcar listo el pedido 2
+POST {{host}}/api/pedidos/2/marcar-listo
+
+# --- Cancelación ---------------------------------------------------------
+
+### Crear pedido (será el id 3) para luego cancelarlo
+POST {{host}}/api/pedidos
+Content-Type: application/json
+
+{
+  "nombreCliente": "Cliente que cancela",
+  "items": [
+    { "productoId": 2, "cantidad": 1 }
+  ]
+}
+
+### Cancelar el pedido 3
+POST {{host}}/api/pedidos/3/cancelar
+
+# --------------------------------------------------------------------------
+# PAGOS
+# --------------------------------------------------------------------------
+
+### Listar pagos
+GET {{host}}/api/pagos
+Accept: application/json
+
+### Obtener un pago
+GET {{host}}/api/pagos/1
+Accept: application/json
+
+# --------------------------------------------------------------------------
+# NOTIFICACIONES
+# --------------------------------------------------------------------------
+
+### Listar notificaciones
+GET {{host}}/api/notificaciones
+Accept: application/json
+
+### Obtener una notificación
+GET {{host}}/api/notificaciones/1
+Accept: application/json
+
+### Crear notificación manual
+POST {{host}}/api/notificaciones
+Content-Type: application/json
+
+{
+  "pedidoId": 1,
+  "mensaje": "Tu pedido fue recibido"
+}
+
+### Marcar notificación como enviada
+POST {{host}}/api/notificaciones/1/marcar-enviada
 
 ###
